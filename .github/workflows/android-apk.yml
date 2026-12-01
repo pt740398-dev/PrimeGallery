@@ -4,8 +4,7 @@ name: Prime Gallery APK Build
 on:
   workflow_dispatch:
   push:
-    branches:
-      - main
+    branches: [main]
     paths:
       - 'android/**'
       - '.github/workflows/android-apk.yml'
@@ -19,7 +18,7 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout Repository
+      - name: Checkout
         uses: actions/checkout@v4
 
       - name: Setup Java 17
@@ -31,24 +30,28 @@ jobs:
       - name: Setup Android SDK
         uses: android-actions/setup-android@v3
         with:
-          cmdline-tools-version: 'latest'
+          packages: ''
 
-      - name: Configure Android SDK
+      - name: Verify SDK
         run: |
           echo "ANDROID_HOME=$ANDROID_HOME"
-          echo "$ANDROID_HOME/platform-tools" >> $GITHUB_PATH
+          which sdkmanager
+          sdkmanager --version
+
+      - name: Install SDK Packages
+        run: |
           yes | sdkmanager --licenses || true
           sdkmanager --install \
             "platform-tools" \
             "platforms;android-35" \
             "build-tools;35.0.0"
 
-      - name: Verify Project
+      - name: Verify Project Structure
         run: |
           test -f android/settings.gradle.kts
           test -f android/app/build.gradle.kts
           test -f android/app/google-services.json
-          echo "Project structure verified!"
+          echo "Project verified!"
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
@@ -61,8 +64,9 @@ jobs:
 
       - name: Verify APK
         run: |
-          test -f android/app/build/outputs/apk/debug/app-debug.apk
-          ls -lh android/app/build/outputs/apk/debug/app-debug.apk
+          APK="android/app/build/outputs/apk/debug/app-debug.apk"
+          test -f "$APK"
+          ls -lh "$APK"
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
@@ -70,5 +74,3 @@ jobs:
           name: Prime-Gallery-APK
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
-          retention-days: 14
-          
