@@ -30,44 +30,39 @@ jobs:
 
       - name: Setup Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          cmdline-tools-version: 'latest'
 
-      - name: Locate Android Project
+      - name: Configure Android SDK
         run: |
-          if [ ! -f android/settings.gradle.kts ]; then
-            echo "ERROR: android/settings.gradle.kts not found!"
-            find . -name settings.gradle -o -name settings.gradle.kts
-            exit 1
-          fi
+          echo "ANDROID_HOME=$ANDROID_HOME"
+          echo "$ANDROID_HOME/platform-tools" >> $GITHUB_PATH
+          yes | sdkmanager --licenses || true
+          sdkmanager --install \
+            "platform-tools" \
+            "platforms;android-35" \
+            "build-tools;35.0.0"
 
-          if [ ! -f android/app/build.gradle.kts ]; then
-            echo "ERROR: Android app module not found!"
-            exit 1
-          fi
-
-          if [ ! -f android/app/google-services.json ]; then
-            echo "ERROR: Firebase google-services.json missing!"
-            exit 1
-          fi
-
-          echo "Android project verified!"
+      - name: Verify Project
+        run: |
+          test -f android/settings.gradle.kts
+          test -f android/app/build.gradle.kts
+          test -f android/app/google-services.json
+          echo "Project structure verified!"
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
 
-      - name: Build Debug APK
+      - name: Build APK
         working-directory: android
         run: gradle assembleDebug --stacktrace
 
       - name: Verify APK
         run: |
-          APK="android/app/build/outputs/apk/debug/app-debug.apk"
-          if [ ! -f "$APK" ]; then
-            echo "APK not generated!"
-            exit 1
-          fi
-          ls -lh "$APK"
+          test -f android/app/build/outputs/apk/debug/app-debug.apk
+          ls -lh android/app/build/outputs/apk/debug/app-debug.apk
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
@@ -76,3 +71,4 @@ jobs:
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
+          
